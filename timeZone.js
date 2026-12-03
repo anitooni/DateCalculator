@@ -4,6 +4,7 @@
   var STORAGE_ORIGIN = 'dc_tz_origin_v1';
   var STORAGE_TARGETS = 'dc_tz_targets_v2';
   var STORAGE_24H = 'dc_tz_24h_v1';
+  var STORAGE_WORK_HOURS = 'dc_tz_work_hours_v1';
 
   var CITIES = [
     { id: 'Asia/Seoul', city: 'Seoul', country: 'KR', flag: '🇰🇷', region: 'Asia' },
@@ -54,6 +55,8 @@
   var originTz = 'Asia/Seoul';
   var targetTzs = ['America/New_York', 'America/Los_Angeles', 'Europe/Berlin', 'Asia/Kolkata', 'Asia/Tokyo', 'Asia/Shanghai'];
   var use24Hour = true;
+  var workStartHour = 8;
+  var workEndHour = 17;
   var originYear = 2026;
   var originMonth = 1; // 1..12
   var originDay = 1;
@@ -165,10 +168,12 @@
   }
 
   function getWorkStatus(hour) {
-    if (hour >= 9 && hour < 18) {
+    if (hour >= workStartHour && hour < workEndHour) {
       return { cls: 'tz-status-work', label: 'Working hours' };
     }
-    if ((hour >= 7 && hour < 9) || (hour >= 18 && hour < 21)) {
+    var beforeDiff = (workStartHour - hour + 24) % 24;
+    var afterDiff = (hour - workEndHour + 24) % 24;
+    if ((beforeDiff > 0 && beforeDiff <= 2) || (afterDiff >= 0 && afterDiff < 3)) {
       return { cls: 'tz-status-edge', label: 'Off-peak' };
     }
     return { cls: 'tz-status-night', label: 'Night' };
@@ -216,6 +221,7 @@
       global.localStorage.setItem(STORAGE_ORIGIN, originTz);
       global.localStorage.setItem(STORAGE_TARGETS, JSON.stringify(targetTzs));
       global.localStorage.setItem(STORAGE_24H, use24Hour ? '1' : '0');
+      global.localStorage.setItem(STORAGE_WORK_HOURS, JSON.stringify({ start: workStartHour, end: workEndHour }));
     } catch (_) {}
   }
 
@@ -265,6 +271,22 @@
 
       var saved24 = global.localStorage.getItem(STORAGE_24H);
       if (saved24 === '0') use24Hour = false;
+
+      var savedWork = global.localStorage.getItem(STORAGE_WORK_HOURS);
+      if (savedWork) {
+        var parsedWork = JSON.parse(savedWork);
+        if (
+          parsedWork &&
+          typeof parsedWork.start === 'number' &&
+          typeof parsedWork.end === 'number' &&
+          parsedWork.start >= 0 && parsedWork.start <= 23 &&
+          parsedWork.end >= 1 && parsedWork.end <= 24 &&
+          parsedWork.start < parsedWork.end
+        ) {
+          workStartHour = parsedWork.start;
+          workEndHour = parsedWork.end;
+        }
+      }
     } catch (_) {}
   }
 
@@ -338,6 +360,38 @@
     });
   }
 
+  function initWorkHourOptions() {
+    var startOpts = [];
+    for (var s = 0; s <= 23; s++) {
+      startOpts.push('<option value="' + s + '">' + pad2(s) + ':00</option>');
+    }
+    dom.workStartSelect.innerHTML = startOpts.join('');
+
+    var endOpts = [];
+    for (var e = 1; e <= 24; e++) {
+      endOpts.push('<option value="' + e + '">' + pad2(e) + ':00</option>');
+    }
+    dom.workEndSelect.innerHTML = endOpts.join('');
+  }
+
+  function updateWorkHoursUi() {
+    dom.workLabel.textContent = pad2(workStartHour) + '–' + pad2(workEndHour);
+    dom.workStartSelect.value = String(workStartHour);
+    dom.workEndSelect.value = String(workEndHour);
+
+    var btns = dom.workPresets.querySelectorAll('button[data-start]');
+    for (var i = 0; i < btns.length; i++) {
+      var st = parseInt(btns[i].getAttribute('data-start'), 10);
+      var en = parseInt(btns[i].getAttribute('data-end'), 10);
+      btns[i].classList.toggle('is-active', st === workStartHour && en === workEndHour);
+    }
+  }
+
+  function setWorkPopoverOpen(open) {
+    dom.workPopover.hidden = !open;
+    dom.workBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
   function updateFormatToggleUi() {
     dom.formatToggleBtn.classList.toggle('is-24h', use24Hour);
     dom.formatToggleBtn.setAttribute('aria-checked', use24Hour ? 'true' : 'false');
@@ -350,6 +404,7 @@
     dom.minInput.value = pad2(originMinute);
     dom.timeSlider.value = String(originHour * 60 + originMinute);
     updateFormatToggleUi();
+    updateWorkHoursUi();
   }
 
   function renderResults() {
@@ -511,6 +566,12 @@
     dom.formatToggleBtn = document.getElementById('tz_format_toggle');
     dom.copyAllBtn = document.getElementById('tz_copy_all');
     dom.targetList = document.getElementById('tz_target_list');
+    dom.workBtn = document.getElementById('tz_work_btn');
+    dom.workLabel = document.getElementById('tz_work_label');
+    dom.workPopover = document.getElementById('tz_work_popover');
+    dom.workStartSelect = document.getElementById('tz_work_start');
+    dom.workEndSelect = document.getElementById('tz_work_end');
+    dom.workPresets = document.getElementById('tz_work_presets');
   }
 
   function bindEvents() {
@@ -658,6 +719,53 @@
       var summary = buildCopyAllSummary();
       copyText(summary);
       showToast('All time zones copied');
+    });
+
+    dom.workBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      setWorkPopoverOpen(dom.workPopover.hidden);
+    });
+
+    dom.workPopover.addEventListener('click', function (e) {
+      e.stopPropagation();
+    });
+
+    dom.workStartSelect.addEventListener('change', function () {
+      workStartHour = parseInt(this.value, 10);
+      if (workEndHour <= workStartHour) {
+        workEndHour = Math.min(24, workStartHour + 1);
+      }
+      saveState();
+      updateWorkHoursUi();
+      renderResults();
+    });
+
+    dom.workEndSelect.addEventListener('change', function () {
+      workEndHour = parseInt(this.value, 10);
+      if (workStartHour >= workEndHour) {
+        workStartHour = Math.max(0, workEndHour - 1);
+      }
+      saveState();
+      updateWorkHoursUi();
+      renderResults();
+    });
+
+    dom.workPresets.addEventListener('click', function (e) {
+      var btn = e.target.closest('button[data-start]');
+      if (!btn) return;
+      workStartHour = parseInt(btn.getAttribute('data-start'), 10);
+      workEndHour = parseInt(btn.getAttribute('data-end'), 10);
+      saveState();
+      updateWorkHoursUi();
+      renderResults();
+    });
+
+    document.addEventListener('click', function () {
+      if (!dom.workPopover.hidden) setWorkPopoverOpen(false);
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !dom.workPopover.hidden) setWorkPopoverOpen(false);
     });
 
     function clearDropIndicators() {
@@ -903,6 +1011,7 @@
     }
     initialized = true;
     cacheDom();
+    initWorkHourOptions();
     loadState();
     setOriginToNow();
     refreshCityDropdowns();

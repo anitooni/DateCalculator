@@ -371,7 +371,28 @@
 
       <div class="tz-targets-panel">
         <div class="tz-targets-header">
-          <div class="tz-targets-title">Target Cities</div>
+          <div class="tz-targets-title-wrap">
+            <div class="tz-targets-title">Target Cities</div>
+            <div class="tz-work-wrap">
+              <button type="button" id="tz_work_btn" class="tz-work-chip" aria-haspopup="true" aria-expanded="false" title="Configure working hours">
+                <span class="tz-work-dot" aria-hidden="true"></span>
+                <span id="tz_work_label">08–17</span>
+              </button>
+              <div id="tz_work_popover" class="tz-work-popover" role="dialog" aria-label="Working hours settings" hidden>
+                <div class="tz-work-pop-title">Working Hours</div>
+                <div class="tz-work-pop-row">
+                  <select id="tz_work_start" aria-label="Work start hour"></select>
+                  <span class="tz-work-pop-sep">–</span>
+                  <select id="tz_work_end" aria-label="Work end hour"></select>
+                </div>
+                <div class="tz-work-pop-presets" id="tz_work_presets">
+                  <button type="button" data-start="8" data-end="17">08–17</button>
+                  <button type="button" data-start="9" data-end="18">09–18</button>
+                  <button type="button" data-start="10" data-end="19">10–19</button>
+                </div>
+              </div>
+            </div>
+          </div>
           <div class="tz-targets-controls">
             <select id="tz_add_city" aria-label="Add Target City"></select>
             <button type="button" id="tz_format_toggle" class="tz-format-switch is-24h" role="switch" aria-checked="true" aria-label="Toggle 12H or 24H format" title="Toggle 12H/24H">
