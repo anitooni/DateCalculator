@@ -782,9 +782,8 @@ html[data-theme="pure-edge"] .tz-work-pop-presets button {
 }
 
 html[data-theme="pure-edge"] .tz-origin-panel {
-  border: none;
-  border-right: 1px solid #e5e5e5;
-  padding-right: 18px;
+  border: 1px solid transparent;
+  border-right-color: #e5e5e5;
 }
 
 /* Mobile Responsive */

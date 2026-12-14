@@ -46,22 +46,6 @@
   display: grid;
   align-items: start;
   grid-template-columns: repeat(4, 1fr);
-  row-gap: 28px;
-  column-gap: 34px;
-}
-
-html[data-theme="saas"] #viewCal_y1,
-html[data-theme="saas"] #viewCal_y2,
-html[data-theme="saas"] #viewCal_y3,
-html[data-theme="saas"] #viewCal_y4,
-html[data-theme="dark"] #viewCal_y1,
-html[data-theme="dark"] #viewCal_y2,
-html[data-theme="dark"] #viewCal_y3,
-html[data-theme="dark"] #viewCal_y4,
-html[data-theme="bento"] #viewCal_y1,
-html[data-theme="bento"] #viewCal_y2,
-html[data-theme="bento"] #viewCal_y3,
-html[data-theme="bento"] #viewCal_y4 {
   row-gap: 6px;
   column-gap: 6px;
 }
