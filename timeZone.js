@@ -374,6 +374,52 @@
     dom.workEndSelect.innerHTML = endOpts.join('');
   }
 
+  function buildTimeBarGradient(offsetDiffMin) {
+    var diff = offsetDiffMin || 0;
+    var colorMap = {
+      'tz-status-work': 'var(--tz-bar-work)',
+      'tz-status-edge': 'var(--tz-bar-edge)',
+      'tz-status-night': 'var(--tz-bar-night)'
+    };
+    var totalSlots = 48; // 30분 단위 (인도 +5:30 등 반시간대 정확 지원)
+    var segments = [];
+    var segStart = 0;
+
+    function getSlotCls(slotIdx) {
+      var originMin = slotIdx * 30;
+      var localMin = ((originMin + diff) % 1440 + 1440) % 1440;
+      var localHour = Math.floor(localMin / 60);
+      return getWorkStatus(localHour).cls;
+    }
+
+    var segCls = getSlotCls(0);
+    for (var s = 1; s <= totalSlots; s++) {
+      var cls = s < totalSlots ? getSlotCls(s) : null;
+      if (cls !== segCls) {
+        segments.push({
+          p1: Math.min(100, (segStart * 30 / 1425) * 100),
+          p2: Math.min(100, (s * 30 / 1425) * 100),
+          col: colorMap[segCls] || 'var(--tz-bar-night)'
+        });
+        segStart = s;
+        segCls = cls;
+      }
+    }
+
+    var stops = [];
+    for (var i = 0; i < segments.length; i++) {
+      var seg = segments[i];
+      stops.push(seg.col + ' ' + seg.p1.toFixed(2) + '%');
+      stops.push(seg.col + ' ' + seg.p2.toFixed(2) + '%');
+    }
+    return 'linear-gradient(to right, ' + stops.join(', ') + ')';
+  }
+
+  function updateTimeBarGradient() {
+    if (!dom.root) return;
+    dom.root.style.setProperty('--tz-time-gradient', buildTimeBarGradient(0));
+  }
+
   function updateWorkHoursUi() {
     dom.workLabel.textContent = pad2(workStartHour) + '–' + pad2(workEndHour);
     dom.workStartSelect.value = String(workStartHour);
@@ -385,6 +431,7 @@
       var en = parseInt(btns[i].getAttribute('data-end'), 10);
       btns[i].classList.toggle('is-active', st === workStartHour && en === workEndHour);
     }
+    updateTimeBarGradient();
   }
 
   function setWorkPopoverOpen(open) {
@@ -447,33 +494,40 @@
       var dateText = formatDateDisplay(parts.year, parts.month, parts.day);
       var timeText = formatTimeString(parts.hour, parts.minute);
       var copyValue = info.city + ': ' + dateText + ' ' + timeText + ' (' + targetAbbr + ')';
+      var originSliderMin = Math.min(1425, Math.round((originHour * 60 + originMinute) / 15) * 15);
+      var cardGradient = buildTimeBarGradient(diffMin);
 
       cards.push(
-        '<div class="tz-card" draggable="true" data-tz="' + tzId + '" data-copy="' + copyValue.replace(/"/g, '&quot;') + '">' +
-          '<div class="tz-card-left">' +
-            '<div class="tz-city-line">' +
-              '<span class="tz-flag">' + info.flag + '</span>' +
-              '<span class="tz-city-name">' + info.city + '</span>' +
-              '<span class="tz-offset-meta">' + targetAbbr + ' (' + formatUtcOffset(targetOffset) + ')' +
-                (targetDst ? ' · DST' : '') + '</span>' +
-              '<span class="tz-diff-pill">' + formatDiffHours(diffMin) + '</span>' +
+        '<div class="tz-card" draggable="true" data-tz="' + tzId + '" data-year="' + parts.year + '" data-month="' + parts.month + '" data-day="' + parts.day + '" data-copy="' + copyValue.replace(/"/g, '&quot;') + '">' +
+          '<div class="tz-card-top">' +
+            '<div class="tz-card-left">' +
+              '<div class="tz-city-line">' +
+                '<span class="tz-flag">' + info.flag + '</span>' +
+                '<span class="tz-city-name">' + info.city + '</span>' +
+                '<span class="tz-offset-meta">' + targetAbbr + ' (' + formatUtcOffset(targetOffset) + ')' +
+                  (targetDst ? ' · DST' : '') + '</span>' +
+                '<span class="tz-diff-pill">' + formatDiffHours(diffMin) + '</span>' +
+              '</div>' +
+              '<div class="tz-date-line">' +
+                '<span class="tz-date-str">' + dateText + '</span>' +
+                dayBadge +
+              '</div>' +
             '</div>' +
-            '<div class="tz-date-line">' +
-              '<span class="tz-date-str">' + dateText + '</span>' +
-              dayBadge +
+            '<div class="tz-card-right">' +
+              '<div class="tz-time-wrap">' +
+                '<div class="tz-time-str">' + timeText + '</div>' +
+                '<div class="tz-status ' + status.cls + '"><span class="tz-status-dot"></span>' + status.label + '</div>' +
+              '</div>' +
+              '<div class="tz-card-actions">' +
+                '<button type="button" class="tz-icon-btn tz-copy-one" title="Copy"><i class="fa-regular fa-copy"></i></button>' +
+                '<button type="button" class="tz-icon-btn tz-swap-btn" title="Set as Origin"><i class="fa-solid fa-right-left"></i></button>' +
+                '<button type="button" class="tz-icon-btn tz-remove-btn" title="Remove"><i class="fa-solid fa-xmark"></i></button>' +
+              '</div>' +
+              '<span class="tz-drag-handle" title="Drag to reorder"><i class="fa-solid fa-grip-vertical"></i></span>' +
             '</div>' +
           '</div>' +
-          '<div class="tz-card-right">' +
-            '<div class="tz-time-wrap">' +
-              '<div class="tz-time-str">' + timeText + '</div>' +
-              '<div class="tz-status ' + status.cls + '"><span class="tz-status-dot"></span>' + status.label + '</div>' +
-            '</div>' +
-            '<div class="tz-card-actions">' +
-              '<button type="button" class="tz-icon-btn tz-copy-one" title="Copy"><i class="fa-regular fa-copy"></i></button>' +
-              '<button type="button" class="tz-icon-btn tz-swap-btn" title="Set as Origin"><i class="fa-solid fa-right-left"></i></button>' +
-              '<button type="button" class="tz-icon-btn tz-remove-btn" title="Remove"><i class="fa-solid fa-xmark"></i></button>' +
-            '</div>' +
-            '<span class="tz-drag-handle" title="Drag to reorder"><i class="fa-solid fa-grip-vertical"></i></span>' +
+          '<div class="tz-card-slider-row">' +
+            '<input type="range" class="tz-color-slider tz-card-slider" min="0" max="1425" step="15" value="' + originSliderMin + '" style="--tz-card-gradient: ' + cardGradient + '" aria-label="' + info.city + ' time slider">' +
           '</div>' +
         '</div>'
       );
@@ -482,6 +536,86 @@
     dom.targetList.innerHTML = cards.join('');
     if (typeof global.scheduleFitViewport === 'function') {
       global.scheduleFitViewport();
+    }
+  }
+
+  function updateResultsInPlace(activeSliderTz) {
+    var cardEls = dom.targetList.querySelectorAll('.tz-card');
+    if (cardEls.length !== targetTzs.length) {
+      renderResults();
+      return;
+    }
+
+    var epochMs = zonedWallTimeToUtc(originYear, originMonth, originDay, originHour, originMinute, originTz);
+    var originOffset = getTimeZoneOffsetMinutes(epochMs, originTz);
+    var originAbbr = getTimeZoneAbbr(epochMs, originTz);
+    var originDst = isDstActive(epochMs, originTz);
+
+    dom.originMeta.innerHTML =
+      '<span>' + originAbbr + ' (' + formatUtcOffset(originOffset) + ')</span>' +
+      (originDst ? '<span class="tz-dst-badge">DST</span>' : '');
+
+    var originDayStamp = Date.UTC(originYear, originMonth - 1, originDay);
+
+    for (var i = 0; i < cardEls.length; i++) {
+      var card = cardEls[i];
+      var tzId = card.getAttribute('data-tz');
+      var info = CITY_MAP[tzId];
+      if (!info) continue;
+
+      var parts = getZonedParts(epochMs, tzId);
+      var targetOffset = getTimeZoneOffsetMinutes(epochMs, tzId);
+      var diffMin = targetOffset - originOffset;
+      var targetAbbr = getTimeZoneAbbr(epochMs, tzId);
+      var targetDst = isDstActive(epochMs, tzId);
+
+      var targetDayStamp = Date.UTC(parts.year, parts.month - 1, parts.day);
+      var dayDiff = Math.round((targetDayStamp - originDayStamp) / 86400000);
+      var dayCls = 'tz-day-badge ' + (dayDiff > 0 ? 'tz-day-plus' : (dayDiff < 0 ? 'tz-day-minus' : 'tz-day-same'));
+      var dayText = dayDiff > 0 ? '+' + dayDiff + ' Day' : (dayDiff < 0 ? dayDiff + ' Day' : 'Same Day');
+
+      var status = getWorkStatus(parts.hour);
+      var dateText = formatDateDisplay(parts.year, parts.month, parts.day);
+      var timeText = formatTimeString(parts.hour, parts.minute);
+      var copyValue = info.city + ': ' + dateText + ' ' + timeText + ' (' + targetAbbr + ')';
+
+      card.setAttribute('data-year', String(parts.year));
+      card.setAttribute('data-month', String(parts.month));
+      card.setAttribute('data-day', String(parts.day));
+      card.setAttribute('data-copy', copyValue);
+
+      var offsetEl = card.querySelector('.tz-offset-meta');
+      if (offsetEl) offsetEl.textContent = targetAbbr + ' (' + formatUtcOffset(targetOffset) + ')' + (targetDst ? ' · DST' : '');
+
+      var diffEl = card.querySelector('.tz-diff-pill');
+      if (diffEl) diffEl.textContent = formatDiffHours(diffMin);
+
+      var dateEl = card.querySelector('.tz-date-str');
+      if (dateEl) dateEl.textContent = dateText;
+
+      var badgeEl = card.querySelector('.tz-day-badge');
+      if (badgeEl) {
+        badgeEl.className = dayCls;
+        badgeEl.textContent = dayText;
+      }
+
+      var timeEl = card.querySelector('.tz-time-str');
+      if (timeEl) timeEl.textContent = timeText;
+
+      var statusEl = card.querySelector('.tz-status');
+      if (statusEl) {
+        statusEl.className = 'tz-status ' + status.cls;
+        statusEl.innerHTML = '<span class="tz-status-dot"></span>' + status.label;
+      }
+
+      var sliderEl = card.querySelector('.tz-card-slider');
+      if (sliderEl) {
+        sliderEl.style.setProperty('--tz-card-gradient', buildTimeBarGradient(diffMin));
+        if (tzId !== activeSliderTz) {
+          var originSliderMin = Math.min(1425, Math.round((originHour * 60 + originMinute) / 15) * 15);
+          sliderEl.value = String(originSliderMin);
+        }
+      }
     }
   }
 
@@ -677,7 +811,7 @@
       originMinute = total % 60;
       dom.hourInput.value = pad2(originHour);
       dom.minInput.value = pad2(originMinute);
-      renderResults();
+      updateResultsInPlace(null);
     });
 
     dom.quickTimes.addEventListener('click', function (e) {
@@ -956,8 +1090,49 @@
       cleanupTouchDrag();
     });
 
+    // Target City 카드 슬라이더 양방향 연동 (전 도시 핸들러 위치 동기화)
+    var draggingSliderCard = null;
+
+    function lockCardDragForSlider(e) {
+      var slider = e.target.closest('.tz-card-slider');
+      if (!slider) return;
+      var card = slider.closest('.tz-card');
+      if (!card) return;
+      card.draggable = false;
+      draggingSliderCard = card;
+    }
+
+    function releaseCardDragForSlider() {
+      if (draggingSliderCard) {
+        draggingSliderCard.draggable = true;
+        draggingSliderCard = null;
+      }
+    }
+
+    dom.targetList.addEventListener('pointerdown', lockCardDragForSlider);
+    document.addEventListener('pointerup', releaseCardDragForSlider);
+    document.addEventListener('pointercancel', releaseCardDragForSlider);
+
+    dom.targetList.addEventListener('input', function (e) {
+      var slider = e.target.closest('.tz-card-slider');
+      if (!slider) return;
+      var card = slider.closest('.tz-card');
+      if (!card) return;
+
+      var tzId = card.getAttribute('data-tz');
+      var total = parseInt(slider.value, 10) || 0;
+      originHour = Math.floor(total / 60);
+      originMinute = total % 60;
+
+      dom.hourInput.value = pad2(originHour);
+      dom.minInput.value = pad2(originMinute);
+      dom.timeSlider.value = String(total);
+
+      updateResultsInPlace(tzId);
+    });
+
     dom.targetList.addEventListener('click', function (e) {
-      if (justDragged || e.target.closest('.tz-drag-handle')) return;
+      if (justDragged || e.target.closest('.tz-drag-handle') || e.target.closest('.tz-card-slider-row')) return;
       var card = e.target.closest('.tz-card');
       if (!card) return;
       var tzId = card.getAttribute('data-tz');
