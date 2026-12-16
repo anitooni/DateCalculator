@@ -345,6 +345,7 @@
     dom.hourInput.value = pad2(originHour);
     dom.minInput.value = pad2(originMinute);
     dom.timeSlider.value = String(Math.min(1425, Math.round((originHour * 60 + originMinute) / 15) * 15));
+    updateOrigin12hLabel();
 
     if (prevYear !== originYear || prevMonth !== originMonth || prevDay !== originDay) {
       renderOriginCalendar();
@@ -545,12 +546,24 @@
     );
   }
 
+  function format12HourString(hour, minute) {
+    var period = hour >= 12 ? 'PM' : 'AM';
+    var h12 = hour % 12 || 12;
+    return h12 + ':' + pad2(minute) + ' ' + period;
+  }
+
+  function updateOrigin12hLabel() {
+    if (!dom.origin12h) return;
+    dom.origin12h.textContent = format12HourString(originHour, originMinute);
+  }
+
   function syncOriginInputs() {
     var dateObj = new Date(originYear, originMonth - 1, originDay);
     dom.dateInput.value = global.HolidayService.formatDateByRegion(dateObj, getRegionCode());
     dom.hourInput.value = pad2(originHour);
     dom.minInput.value = pad2(originMinute);
     dom.timeSlider.value = String(originHour * 60 + originMinute);
+    updateOrigin12hLabel();
     updateFormatToggleUi();
     updateAnalogToggleUi();
     updateWorkHoursUi();
@@ -806,6 +819,7 @@
     dom.calBody = document.getElementById('tz_cal_body');
     dom.hourInput = document.getElementById('tz_hour_input');
     dom.minInput = document.getElementById('tz_min_input');
+    dom.origin12h = document.getElementById('tz_origin_12h');
     dom.timeSlider = document.getElementById('tz_time_slider');
     dom.quickTimes = document.getElementById('tz_quick_times');
     dom.addCitySelect = document.getElementById('tz_add_city');
@@ -890,6 +904,7 @@
       pauseLiveMode();
       originHour = Math.max(0, Math.min(23, v));
       dom.timeSlider.value = String(originHour * 60 + originMinute);
+      updateOrigin12hLabel();
       renderResults();
     });
 
@@ -899,6 +914,7 @@
       pauseLiveMode();
       originMinute = Math.max(0, Math.min(59, v));
       dom.timeSlider.value = String(originHour * 60 + originMinute);
+      updateOrigin12hLabel();
       renderResults();
     });
 
@@ -931,6 +947,7 @@
       originMinute = total % 60;
       dom.hourInput.value = pad2(originHour);
       dom.minInput.value = pad2(originMinute);
+      updateOrigin12hLabel();
       updateResultsInPlace(null);
     });
 
@@ -1257,6 +1274,7 @@
       dom.hourInput.value = pad2(originHour);
       dom.minInput.value = pad2(originMinute);
       dom.timeSlider.value = String(total);
+      updateOrigin12hLabel();
 
       updateResultsInPlace(tzId);
     });
