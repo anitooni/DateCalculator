@@ -4,6 +4,7 @@
   var STORAGE_ORIGIN = 'dc_tz_origin_v1';
   var STORAGE_TARGETS = 'dc_tz_targets_v2';
   var STORAGE_24H = 'dc_tz_24h_v1';
+  var STORAGE_ANALOG = 'dc_tz_analog_v1';
   var STORAGE_WORK_HOURS = 'dc_tz_work_hours_v1';
 
   var CITIES = [
@@ -55,6 +56,7 @@
   var originTz = 'Asia/Seoul';
   var targetTzs = ['America/New_York', 'America/Los_Angeles', 'Europe/Berlin', 'Asia/Kolkata', 'Asia/Tokyo', 'Asia/Shanghai'];
   var use24Hour = true;
+  var showAnalogClock = false;
   var workStartHour = 8;
   var workEndHour = 17;
   var originYear = 2026;
@@ -221,6 +223,7 @@
       global.localStorage.setItem(STORAGE_ORIGIN, originTz);
       global.localStorage.setItem(STORAGE_TARGETS, JSON.stringify(targetTzs));
       global.localStorage.setItem(STORAGE_24H, use24Hour ? '1' : '0');
+      global.localStorage.setItem(STORAGE_ANALOG, showAnalogClock ? '1' : '0');
       global.localStorage.setItem(STORAGE_WORK_HOURS, JSON.stringify({ start: workStartHour, end: workEndHour }));
     } catch (_) {}
   }
@@ -271,6 +274,10 @@
 
       var saved24 = global.localStorage.getItem(STORAGE_24H);
       if (saved24 === '0') use24Hour = false;
+
+      var savedAnalog = global.localStorage.getItem(STORAGE_ANALOG);
+      if (savedAnalog === '1') showAnalogClock = true;
+      else if (savedAnalog === '0') showAnalogClock = false;
 
       var savedWork = global.localStorage.getItem(STORAGE_WORK_HOURS);
       if (savedWork) {
@@ -444,6 +451,41 @@
     dom.formatToggleBtn.setAttribute('aria-checked', use24Hour ? 'true' : 'false');
   }
 
+  function updateAnalogToggleUi() {
+    if (!dom.analogToggleBtn || !dom.root) return;
+    dom.analogToggleBtn.classList.toggle('is-on', showAnalogClock);
+    dom.analogToggleBtn.setAttribute('aria-checked', showAnalogClock ? 'true' : 'false');
+    dom.root.classList.toggle('tz-hide-analog', !showAnalogClock);
+  }
+
+  function buildAnalogClockSvg(hour, minute, statusCls) {
+    var clockCls = statusCls.replace('tz-status-', 'tz-clock-');
+    var hDeg = (((hour % 12) + minute / 60) * 30).toFixed(1);
+    var mDeg = (minute * 6).toFixed(1);
+    return (
+      '<div class="tz-analog-clock ' + clockCls + '" aria-hidden="true">' +
+        '<svg viewBox="-1 -1 50 50" width="50" height="50">' +
+          '<circle class="tz-clock-face" cx="24" cy="24" r="23" />' +
+          '<circle class="tz-clock-dot-major" cx="24" cy="6.5" r="1.5" />' +
+          '<circle class="tz-clock-dot-major" cx="41.5" cy="24" r="1.5" />' +
+          '<circle class="tz-clock-dot-major" cx="24" cy="41.5" r="1.5" />' +
+          '<circle class="tz-clock-dot-major" cx="6.5" cy="24" r="1.5" />' +
+          '<circle class="tz-clock-dot" cx="32.75" cy="8.84" r="0.75" />' +
+          '<circle class="tz-clock-dot" cx="39.16" cy="15.25" r="0.75" />' +
+          '<circle class="tz-clock-dot" cx="39.16" cy="32.75" r="0.75" />' +
+          '<circle class="tz-clock-dot" cx="32.75" cy="39.16" r="0.75" />' +
+          '<circle class="tz-clock-dot" cx="15.25" cy="39.16" r="0.75" />' +
+          '<circle class="tz-clock-dot" cx="8.84" cy="32.75" r="0.75" />' +
+          '<circle class="tz-clock-dot" cx="8.84" cy="15.25" r="0.75" />' +
+          '<circle class="tz-clock-dot" cx="15.25" cy="8.84" r="0.75" />' +
+          '<line class="tz-clock-hour" x1="24" y1="24" x2="24" y2="12.5" transform="rotate(' + hDeg + ' 24 24)" />' +
+          '<line class="tz-clock-min" x1="24" y1="24" x2="24" y2="8.5" transform="rotate(' + mDeg + ' 24 24)" />' +
+          '<circle class="tz-clock-pin" cx="24" cy="24" r="1.8" />' +
+        '</svg>' +
+      '</div>'
+    );
+  }
+
   function syncOriginInputs() {
     var dateObj = new Date(originYear, originMonth - 1, originDay);
     dom.dateInput.value = global.HolidayService.formatDateByRegion(dateObj, getRegionCode());
@@ -451,6 +493,7 @@
     dom.minInput.value = pad2(originMinute);
     dom.timeSlider.value = String(originHour * 60 + originMinute);
     updateFormatToggleUi();
+    updateAnalogToggleUi();
     updateWorkHoursUi();
   }
 
@@ -518,6 +561,7 @@
                 '<div class="tz-time-str">' + timeText + '</div>' +
                 '<div class="tz-status ' + status.cls + '"><span class="tz-status-dot"></span>' + status.label + '</div>' +
               '</div>' +
+              buildAnalogClockSvg(parts.hour, parts.minute, status.cls) +
               '<div class="tz-card-actions">' +
                 '<button type="button" class="tz-icon-btn tz-copy-one" title="Copy"><i class="fa-regular fa-copy"></i></button>' +
                 '<button type="button" class="tz-icon-btn tz-swap-btn" title="Set as Origin"><i class="fa-solid fa-right-left"></i></button>' +
@@ -606,6 +650,15 @@
       if (statusEl) {
         statusEl.className = 'tz-status ' + status.cls;
         statusEl.innerHTML = '<span class="tz-status-dot"></span>' + status.label;
+      }
+
+      var clockEl = card.querySelector('.tz-analog-clock');
+      if (clockEl) {
+        clockEl.className = 'tz-analog-clock ' + status.cls.replace('tz-status-', 'tz-clock-');
+        var hHand = clockEl.querySelector('.tz-clock-hour');
+        var mHand = clockEl.querySelector('.tz-clock-min');
+        if (hHand) hHand.setAttribute('transform', 'rotate(' + (((parts.hour % 12) + parts.minute / 60) * 30).toFixed(1) + ' 24 24)');
+        if (mHand) mHand.setAttribute('transform', 'rotate(' + (parts.minute * 6).toFixed(1) + ' 24 24)');
       }
 
       var sliderEl = card.querySelector('.tz-card-slider');
@@ -698,6 +751,7 @@
     dom.quickTimes = document.getElementById('tz_quick_times');
     dom.addCitySelect = document.getElementById('tz_add_city');
     dom.formatToggleBtn = document.getElementById('tz_format_toggle');
+    dom.analogToggleBtn = document.getElementById('tz_analog_toggle');
     dom.copyAllBtn = document.getElementById('tz_copy_all');
     dom.targetList = document.getElementById('tz_target_list');
     dom.workBtn = document.getElementById('tz_work_btn');
@@ -848,6 +902,14 @@
       updateFormatToggleUi();
       renderResults();
     });
+
+    if (dom.analogToggleBtn) {
+      dom.analogToggleBtn.addEventListener('click', function () {
+        showAnalogClock = !showAnalogClock;
+        saveState();
+        updateAnalogToggleUi();
+      });
+    }
 
     dom.copyAllBtn.addEventListener('click', function () {
       var summary = buildCopyAllSummary();
@@ -1181,6 +1243,7 @@
 
   global.initTimeZoneCalculator = function () {
     if (initialized) {
+      setOriginToNow();
       renderAll();
       return;
     }

@@ -601,6 +601,63 @@ html[data-theme="dark"] .tz-work-dot {
   color: var(--selected-text, #ffffff);
 }
 
+#tz_analog_toggle.tz-analog-switch {
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background-color: var(--btn-bg);
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+#tz_analog_toggle.tz-analog-switch.is-on {
+  color: var(--text);
+}
+
+#tz_analog_toggle.tz-analog-switch:hover {
+  border-color: var(--focus, #111111);
+}
+
+.tz-analog-track {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  border-radius: 999px;
+  background-color: var(--border);
+  transition: background-color 0.2s ease;
+  display: inline-block;
+}
+
+#tz_analog_toggle.is-on .tz-analog-track {
+  background-color: var(--focus, #111111);
+}
+
+.tz-analog-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: var(--selected-text, #ffffff);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#tz_analog_toggle.is-on .tz-analog-knob {
+  transform: translateX(12px);
+}
+
+#timezone_calculator.tz-hide-analog .tz-analog-clock {
+  display: none;
+}
+
 #tz_copy_all {
   height: 34px;
   padding: 0 12px;
@@ -813,8 +870,110 @@ html[data-theme="classic"] .tz-card {
 .tz-card-right {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 14px;
   flex-shrink: 0;
+}
+
+.tz-analog-clock {
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tz-analog-clock svg {
+  display: block;
+}
+
+.tz-clock-face {
+  fill: #ffffff;
+  stroke-width: 2;
+  transition: stroke 0.15s ease, fill 0.15s ease;
+}
+
+/* 3단계 배경: Working hours(밝음) / Off-peak(중간톤) / Night(어두움) */
+.tz-clock-work .tz-clock-face {
+  fill: #ffffff;
+  stroke: var(--tz-bar-work);
+}
+
+html[data-theme="dark"] .tz-clock-work .tz-clock-face {
+  fill: #eceff4;
+}
+
+.tz-clock-edge .tz-clock-face {
+  fill: #c5ccd6;
+  stroke: var(--tz-bar-edge);
+}
+
+html[data-theme="dark"] .tz-clock-edge .tz-clock-face {
+  fill: #525c6b;
+}
+
+.tz-clock-night .tz-clock-face {
+  fill: #1b1f26;
+  stroke: var(--tz-bar-night);
+}
+
+html[data-theme="dark"] .tz-clock-night .tz-clock-face {
+  fill: #12151a;
+}
+
+.tz-clock-dot-major {
+  fill: #1f2937;
+  opacity: 0.82;
+}
+
+.tz-clock-dot {
+  fill: #64748b;
+  opacity: 0.52;
+}
+
+.tz-clock-hour {
+  stroke: #111827;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.tz-clock-min {
+  stroke: #111827;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.tz-clock-pin {
+  fill: #111827;
+}
+
+.tz-clock-night .tz-clock-dot-major,
+html[data-theme="dark"] .tz-clock-edge .tz-clock-dot-major {
+  fill: #f8fafc;
+  opacity: 0.88;
+}
+
+.tz-clock-night .tz-clock-dot,
+html[data-theme="dark"] .tz-clock-edge .tz-clock-dot {
+  fill: #94a3b8;
+  opacity: 0.58;
+}
+
+.tz-clock-night .tz-clock-hour,
+html[data-theme="dark"] .tz-clock-edge .tz-clock-hour {
+  stroke: #f8fafc;
+}
+
+.tz-clock-night .tz-clock-min,
+html[data-theme="dark"] .tz-clock-edge .tz-clock-min {
+  stroke: #e2e8f0;
+  opacity: 0.9;
+}
+
+.tz-clock-night .tz-clock-pin,
+html[data-theme="dark"] .tz-clock-edge .tz-clock-pin {
+  fill: #f8fafc;
 }
 
 .tz-time-wrap {
@@ -903,6 +1062,8 @@ html[data-theme="pure-edge"] #tz_now_btn,
 html[data-theme="pure-edge"] #tz_add_city,
 html[data-theme="pure-edge"] #tz_format_toggle,
 html[data-theme="pure-edge"] .tz-format-thumb,
+html[data-theme="pure-edge"] #tz_analog_toggle,
+html[data-theme="pure-edge"] .tz-analog-track,
 html[data-theme="pure-edge"] #tz_copy_all,
 html[data-theme="pure-edge"] .tz-quick-times button,
 html[data-theme="pure-edge"] .tz-icon-btn,
@@ -943,13 +1104,18 @@ html[data-theme="pure-edge"] .tz-origin-panel {
 
   .tz-targets-controls {
     display: grid;
-    grid-template-columns: 1fr auto auto;
+    grid-template-columns: auto auto 1fr;
     gap: 6px;
   }
 
   #tz_add_city {
+    grid-column: 1 / -1;
     min-width: 0;
     width: 100%;
+  }
+
+  #tz_copy_all {
+    justify-content: center;
   }
 
   #tz_target_list {
