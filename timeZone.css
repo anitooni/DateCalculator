@@ -117,7 +117,7 @@ html[data-theme="dark"] #timezone_calculator {
   border: 1px solid var(--border);
   border-radius: 6px;
   background-color: var(--btn-bg);
-  color: var(--btn-text);
+  color: #111111;
   font-family: inherit;
   font-size: 12px;
   font-weight: 700;
@@ -128,28 +128,36 @@ html[data-theme="dark"] #timezone_calculator {
   transition: background-color 0.12s ease, color 0.12s ease;
 }
 
+html[data-theme="dark"] #tz_now_btn {
+  color: var(--btn-text);
+}
+
 .tz-live-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background-color: var(--text-muted);
-  opacity: 0.35;
+  background-color: #9ca3af;
+  opacity: 0.85;
   flex-shrink: 0;
   transition: background-color 0.2s ease, opacity 0.2s ease;
 }
 
-#tz_now_btn.is-live .tz-live-dot {
-  background-color: #2f9e44;
-  opacity: 1;
+#tz_now_btn.is-live {
+  color: var(--sun, #f03e3e);
 }
 
-html[data-theme="dark"] #tz_now_btn.is-live .tz-live-dot {
-  background-color: #69db7c;
+#tz_now_btn.is-live .tz-live-dot {
+  background-color: var(--sun, #f03e3e);
+  opacity: 1;
 }
 
 #tz_now_btn:hover {
   background-color: var(--focus, #111111);
   border-color: var(--focus, #111111);
+  color: var(--selected-text, #ffffff);
+}
+
+#tz_now_btn.is-live:hover {
   color: var(--selected-text, #ffffff);
 }
 
