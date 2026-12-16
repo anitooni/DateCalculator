@@ -68,6 +68,8 @@
   var calViewMonth = 0; // 0..11
   var draggingTz = null;
   var justDragged = false;
+  var isLiveMode = true;
+  var liveTimer = null;
   var toastTimer = null;
   var dom = {};
 
@@ -306,6 +308,63 @@
     originMinute = parts.minute;
     calViewYear = originYear;
     calViewMonth = originMonth - 1;
+  }
+
+  function updateLiveUi() {
+    if (!dom.nowBtn) return;
+    dom.nowBtn.classList.toggle('is-live', isLiveMode);
+    dom.nowBtn.title = isLiveMode ? 'Live (updates every minute)' : 'Reset to current time (Live)';
+  }
+
+  function clearLiveTimer() {
+    if (liveTimer) {
+      clearTimeout(liveTimer);
+      liveTimer = null;
+    }
+  }
+
+  function scheduleNextMinuteTick() {
+    clearLiveTimer();
+    if (!isLiveMode) return;
+    var msUntilNext = 60000 - (Date.now() % 60000) + 50;
+    liveTimer = setTimeout(onLiveTick, msUntilNext);
+  }
+
+  function onLiveTick() {
+    liveTimer = null;
+    if (!isLiveMode) return;
+    if (document.hidden || !dom.root || dom.root.style.display === 'none') return;
+
+    var prevYear = originYear;
+    var prevMonth = originMonth;
+    var prevDay = originDay;
+    setOriginToNow();
+
+    var dateObj = new Date(originYear, originMonth - 1, originDay);
+    dom.dateInput.value = global.HolidayService.formatDateByRegion(dateObj, getRegionCode());
+    dom.hourInput.value = pad2(originHour);
+    dom.minInput.value = pad2(originMinute);
+    dom.timeSlider.value = String(Math.min(1425, Math.round((originHour * 60 + originMinute) / 15) * 15));
+
+    if (prevYear !== originYear || prevMonth !== originMonth || prevDay !== originDay) {
+      renderOriginCalendar();
+    }
+    updateResultsInPlace(null);
+    scheduleNextMinuteTick();
+  }
+
+  function enableLiveMode() {
+    isLiveMode = true;
+    updateLiveUi();
+    setOriginToNow();
+    scheduleNextMinuteTick();
+  }
+
+  function pauseLiveMode() {
+    if (!isLiveMode) return;
+    isLiveMode = false;
+    clearLiveTimer();
+    updateLiveUi();
   }
 
   function buildCityOptionsHtml(excludeIds) {
@@ -765,13 +824,14 @@
   function bindEvents() {
     dom.originSelect.addEventListener('change', function () {
       originTz = this.value;
+      if (isLiveMode) setOriginToNow();
       saveState();
       refreshCityDropdowns();
-      renderResults();
+      renderAll();
     });
 
     dom.nowBtn.addEventListener('click', function () {
-      setOriginToNow();
+      enableLiveMode();
       renderAll();
     });
 
@@ -782,6 +842,7 @@
         return;
       }
       this.classList.remove('input-invalid');
+      pauseLiveMode();
       originYear = parsed.year;
       originMonth = parsed.month;
       originDay = parsed.day;
@@ -811,6 +872,7 @@
     dom.calBody.addEventListener('click', function (e) {
       var cell = e.target.closest('td[data-date]');
       if (!cell) return;
+      pauseLiveMode();
       var parts = cell.getAttribute('data-date').split('-');
       originYear = parseInt(parts[0], 10);
       originMonth = parseInt(parts[1], 10);
@@ -825,6 +887,7 @@
     dom.hourInput.addEventListener('input', function () {
       var v = parseInt(this.value, 10);
       if (isNaN(v)) return;
+      pauseLiveMode();
       originHour = Math.max(0, Math.min(23, v));
       dom.timeSlider.value = String(originHour * 60 + originMinute);
       renderResults();
@@ -833,6 +896,7 @@
     dom.minInput.addEventListener('input', function () {
       var v = parseInt(this.value, 10);
       if (isNaN(v)) return;
+      pauseLiveMode();
       originMinute = Math.max(0, Math.min(59, v));
       dom.timeSlider.value = String(originHour * 60 + originMinute);
       renderResults();
@@ -845,6 +909,7 @@
     dom.root.addEventListener('click', function (e) {
       var stepBtn = e.target.closest('.tz-step-btn');
       if (!stepBtn) return;
+      pauseLiveMode();
       var field = stepBtn.getAttribute('data-field');
       var delta = parseInt(stepBtn.getAttribute('data-step'), 10) || 0;
       if (field === 'hour') {
@@ -860,6 +925,7 @@
     });
 
     dom.timeSlider.addEventListener('input', function () {
+      pauseLiveMode();
       var total = parseInt(this.value, 10) || 0;
       originHour = Math.floor(total / 60);
       originMinute = total % 60;
@@ -873,10 +939,11 @@
       if (!btn) return;
       var val = btn.getAttribute('data-time');
       if (val === 'now') {
-        setOriginToNow();
+        enableLiveMode();
         renderAll();
         return;
       }
+      pauseLiveMode();
       var p = val.split(':');
       originHour = parseInt(p[0], 10);
       originMinute = parseInt(p[1], 10);
@@ -1181,6 +1248,7 @@
       var card = slider.closest('.tz-card');
       if (!card) return;
 
+      pauseLiveMode();
       var tzId = card.getAttribute('data-tz');
       var total = parseInt(slider.value, 10) || 0;
       originHour = Math.floor(total / 60);
@@ -1234,6 +1302,11 @@
         showToast("'" + text + "' copied");
       }
     });
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && isLiveMode && dom.root && dom.root.style.display !== 'none') {
+        onLiveTick();
+      }
+    });
   }
 
   global.onTimeZoneRegionChange = function () {
@@ -1243,7 +1316,7 @@
 
   global.initTimeZoneCalculator = function () {
     if (initialized) {
-      setOriginToNow();
+      enableLiveMode();
       renderAll();
       return;
     }
@@ -1251,7 +1324,7 @@
     cacheDom();
     initWorkHourOptions();
     loadState();
-    setOriginToNow();
+    enableLiveMode();
     refreshCityDropdowns();
     bindEvents();
     renderAll();

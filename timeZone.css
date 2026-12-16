@@ -113,7 +113,7 @@ html[data-theme="dark"] #timezone_calculator {
 
 #tz_now_btn {
   height: 34px;
-  padding: 0 12px;
+  padding: 0 11px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background-color: var(--btn-bg);
@@ -122,7 +122,29 @@ html[data-theme="dark"] #timezone_calculator {
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.tz-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--text-muted);
+  opacity: 0.35;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, opacity 0.2s ease;
+}
+
+#tz_now_btn.is-live .tz-live-dot {
+  background-color: #2f9e44;
+  opacity: 1;
+}
+
+html[data-theme="dark"] #tz_now_btn.is-live .tz-live-dot {
+  background-color: #69db7c;
 }
 
 #tz_now_btn:hover {
